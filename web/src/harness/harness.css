@@ -1750,20 +1750,18 @@
   line-height: 1.6;
 }
 
-.social-update-bar {
+.social-update-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 8px;
-  height: 6px;
-  border-radius: 999px;
-  background: #e9eef6;
-  overflow: hidden;
-  max-width: 320px;
+  font-size: 12px;
+  color: var(--accent);
 }
 
-.social-update-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transition: width 0.2s ease;
+.social-update-loading .spinner {
+  width: 13px;
+  height: 13px;
 }
 
 .social-update-actions {
@@ -1771,6 +1769,14 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.social-update-actions button,
+.update-corner-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .social-update-actions a {
@@ -1795,22 +1801,68 @@
   text-decoration: underline;
 }
 
-.update-status-pill {
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(37, 99, 235, 0.25);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+.update-corner-card {
+  position: fixed;
+  right: 14px;
+  bottom: 62px;
+  z-index: 42;
+  width: min(296px, calc(100vw - 28px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.update-status-pill:hover {
-  background: rgba(37, 99, 235, 0.16);
-  transform: translateY(-1px);
+.update-corner-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.update-corner-head strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+}
+
+.update-corner-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  flex: none;
+}
+
+.update-corner-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  flex: none;
+}
+
+.update-corner-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.update-corner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 2px;
 }
 
 .ai-setup-video {

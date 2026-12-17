@@ -27,12 +27,12 @@ import { ModelStatus } from './ai/ModelStatus';
 import { SaveStatus } from './ui/SaveStatus';
 import { Toasts, useToasts } from './ui/Toast';
 import { aiAvailability, chooseAiSetup, type HealthState } from './ai/AiStatus';
-import { getHealth, ApiFailure, setAccessCode } from './ai/api';
+import { checkLatestVersion, getHealth, ApiFailure, setAccessCode, type LatestVersionInfo } from './ai/api';
 import { CardLayer } from './cards/CardLayer';
 import { CardMenu, BranchPop } from './cards/CardPopovers';
 import { QuickBar, SessionBar } from './ai/QuickBar';
 import { ConfirmChips } from './ai/ConfirmChips';
-import { closeSession, configureSession, sessionFor, useGenSession } from './ai/genSession';
+import { closeSession, configureSession, sessionBusy, sessionFor, useGenSession } from './ai/genSession';
 import { Drawer } from './inspector/Drawer';
 import { BankDrawer } from './bank/BankDrawer';
 import { BankImportPill } from './bank/BankImportPill';
@@ -56,6 +56,7 @@ import { hiddenCardIds } from './cards/collapse';
 import { exportPdf, prepareCardFigures, type PdfKind } from './export/pdf';
 import { askChoice, askConfirm, ChoiceHost } from './ui/ChoiceDialog';
 import { ModelErrorHost } from './ui/ModelErrorDialog';
+import { UpdateNotice } from './ui/UpdateNotice';
 import { FIGURE_ISSUE_TEXT } from './figures/model';
 import type { MenuAction } from './ui/Menu';
 import { flushPaper, initPapers, usePaperState } from './exam/paperStore';
@@ -65,7 +66,7 @@ import { hasFiles, imageFilesFrom } from './images/importImage';
 import { SettingsDialog } from './harness/SettingsDialog';
 import { CommandBar } from './harness/CommandBar';
 import { BackgroundRunPill } from './harness/BackgroundRunPill';
-import { useHarnessRun } from './harness/runStore';
+import { harnessRunStore, useHarnessRun } from './harness/runStore';
 import { teachingContextStore, useTeachingContexts } from './harness/contextStore';
 import { dataUrlToPngFile, getDesktopBridge, isProjectorMode, useDualScreenSync, type DesktopUpdateState } from './harness/desktopBridge';
 
@@ -98,6 +99,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [desktopUpdate, setDesktopUpdate] = useState<DesktopUpdateState | null>(null);
+  const [webUpdate, setWebUpdate] = useState<LatestVersionInfo | null>(null);
   const [textEdit, setTextEdit] = useState<{ world: Vec; existing?: TextEl } | null>(null);
   const interactionRef = useRef<Interaction | null>(null);
   const online = useOnline();
@@ -140,6 +142,63 @@ export function App() {
     if (!bridge?.onUpdateStatus) return;
     void bridge.getUpdateState?.().then(setDesktopUpdate).catch(() => undefined);
     return bridge.onUpdateStatus((next) => setDesktopUpdate(next));
+  }, [projector]);
+
+  // 进入软件时静默检查最新版本（正式桌面端走原生 Updater；浏览器/开发态通过 /api/version/latest 检查）
+  const desktopUpdateReadyState = desktopUpdate === null ? null : desktopUpdate.supported;
+  useEffect(() => {
+    if (projector || !online || store.board.tutorial) return;
+    const bridge = getDesktopBridge();
+    if (bridge && desktopUpdateReadyState === null) return;
+    if (bridge && desktopUpdateReadyState === true) return;
+    let cancelled = false;
+    void checkLatestVersion().then((info) => {
+      if (!cancelled && info?.ok) setWebUpdate(info);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projector, online, desktopUpdateReadyState]);
+
+  // 退出软件二次确认：桌面端监听主窗口关闭与退出指令；浏览器端使用 beforeunload 提醒
+  useEffect(() => {
+    if (projector) return;
+    const bridge = getDesktopBridge();
+    if (bridge?.onConfirmExit) {
+      let confirming = false;
+      return bridge.onConfirmExit(() => {
+        if (confirming) return;
+        confirming = true;
+        const hasActiveTask =
+          harnessRunStore.get().running ||
+          bankImportStore.get().job?.status === 'running' ||
+          sessionBusy();
+        void askConfirm({
+          title: '确定要退出 WeduBoard 吗？',
+          message: hasActiveTask
+            ? '当前有正在进行的 AI 任务或未保存的出题草稿，退出将中断任务。确定要退出吗？'
+            : '当前板书与试卷会自动保存在本机，确定要退出软件吗？',
+          confirmLabel: '确认退出',
+          danger: true,
+        })
+          .then(async (ok) => {
+            if (ok) {
+              await flushAutosave().catch(() => undefined);
+              await flushPaper().catch(() => undefined);
+            }
+            await bridge.respondExitConfirm?.(ok).catch(() => undefined);
+          })
+          .finally(() => {
+            confirming = false;
+          });
+      });
+    }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [projector]);
 
   useEffect(() => {
@@ -918,18 +977,6 @@ export function App() {
           <div className="board-status-row">
             <SaveStatus state={saveState} online={online} tutorial={!!store.board.tutorial} />
             {!store.board.tutorial && online && health.status === 'ok' && <ModelStatus info={health.info} />}
-            {!store.board.tutorial && desktopUpdate && (desktopUpdate.updateAvailable || desktopUpdate.updateReady) && (
-              <button
-                type="button"
-                className="update-status-pill"
-                onClick={() => ui.openSettings('about')}
-                title="点击查看并安装桌面端增量更新"
-              >
-                {desktopUpdate.updateReady
-                  ? `重启更新 v${desktopUpdate.latestVersion || ''}`
-                  : `有新版本 v${desktopUpdate.latestVersion || ''}`}
-              </button>
-            )}
           </div>
           {!tourActive && (
             <small className="board-credit">作者 <strong>WY</strong> · 开源软件 · 闭源商用请先取得授权</small>
@@ -990,6 +1037,12 @@ export function App() {
         <BankImportPill hidden={present || onTutorialBoard} />
         <BackgroundRunPill hidden={present || onTutorialBoard} />
       </div>
+      <UpdateNotice
+        desktopUpdate={desktopUpdate}
+        webUpdate={webUpdate}
+        hidden={present || tourActive || onTutorialBoard || projector}
+        notify={notify}
+      />
       <RevealOverlay env={env} />
       <ChoiceHost />
       <ModelErrorHost notify={notify} />

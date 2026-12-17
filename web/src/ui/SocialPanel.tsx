@@ -188,9 +188,10 @@ export function SocialPanel({ notify }: Props) {
               ? upd?.message || '桌面端支持应用内增量热更新（自动差分补丁），更新不改动本机板书与题库数据。'
               : '当前为浏览器运行模式；如需应用内增量热更新与双屏投屏，可前往官网下载桌面客户端。'}
           </p>
-          {isDownloading && typeof upd?.progress === 'number' && (
-            <div className="social-update-bar" aria-label="下载进度">
-              <i style={{ width: `${upd.progress}%` }} />
+          {isDownloading && (
+            <div className="social-update-loading" role="status" aria-live="polite">
+              <span className="spinner" aria-hidden="true" />
+              <span>正在下载并准备新版本，请稍候…</span>
             </div>
           )}
         </div>
@@ -207,7 +208,14 @@ export function SocialPanel({ notify }: Props) {
                 disabled={busy || isDownloading}
                 onClick={() => void handleDownloadUpdate()}
               >
-                {isDownloading ? '正在下载…' : '下载增量更新'}
+                {isDownloading ? (
+                  <>
+                    <span className="spinner is-light" aria-hidden="true" />
+                    <span>正在下载…</span>
+                  </>
+                ) : (
+                  '下载增量更新'
+                )}
               </button>
             ) : (
               <button

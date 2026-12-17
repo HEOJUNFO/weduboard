@@ -272,25 +272,6 @@ export function Toolbar(p: Props) {
             </button>
           )}
           <span className="tb-sep" />
-          <div className="tb-settings-wrap">
-            <button
-              type="button"
-              data-settings-toggle
-              className={`tb-btn tb-labeled tb-settings-btn ${p.settingsOpen ? 'is-active' : ''} ${p.hasActiveGuard ? 'is-guarded' : ''}`}
-              title="设置：AI 模型与路由、教学进度护栏、板书学科"
-              aria-label="设置"
-              aria-expanded={p.settingsOpen}
-              aria-haspopup="dialog"
-              onClick={p.onSettingsToggle}
-            >
-              <Icon name="settings" size={15} />
-              <span>设置</span>
-              {(p.hasActiveGuard || !p.aiConfigured) && (
-                <span className={`tb-status-dot ${p.hasActiveGuard ? 'is-guard' : 'is-warn'}`} aria-hidden="true" />
-              )}
-              <Icon name="chevron" size={13} />
-            </button>
-          </div>
           <button
             type="button"
             className={`tb-btn tb-labeled ${p.menuOpen ? 'is-active' : ''}`}
@@ -313,6 +294,25 @@ export function Toolbar(p: Props) {
           >
             <Icon name="present" size={18} />
           </button>
+          <div className="tb-settings-wrap">
+            <button
+              type="button"
+              data-settings-toggle
+              className={`tb-btn tb-labeled tb-settings-btn ${p.settingsOpen ? 'is-active' : ''} ${p.hasActiveGuard ? 'is-guarded' : ''}`}
+              title="设置：AI 模型与路由、教学进度护栏、板书学科"
+              aria-label="设置"
+              aria-expanded={p.settingsOpen}
+              aria-haspopup="dialog"
+              onClick={p.onSettingsToggle}
+            >
+              <Icon name="settings" size={15} />
+              <span>设置</span>
+              {(p.hasActiveGuard || !p.aiConfigured) && (
+                <span className={`tb-status-dot ${p.hasActiveGuard ? 'is-guard' : 'is-warn'}`} aria-hidden="true" />
+              )}
+              <Icon name="chevron" size={13} />
+            </button>
+          </div>
           {p.settingsSlot}
         </div>
       </div>

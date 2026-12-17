@@ -33,6 +33,8 @@ export interface DesktopBridgeApi {
   downloadUpdate?: () => Promise<DesktopUpdateState>;
   applyUpdate?: () => Promise<{ ok: boolean; message?: string }>;
   onUpdateStatus?: (cb: (payload: DesktopUpdateState) => void) => () => void;
+  onConfirmExit?: (cb: (payload: { trigger: 'close' | 'quit' }) => void) => () => void;
+  respondExitConfirm?: (confirm: boolean) => Promise<{ ok: boolean; exiting?: boolean }>;
 }
 
 export function getDesktopBridge(): DesktopBridgeApi | null {

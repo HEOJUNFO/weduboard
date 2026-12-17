@@ -37,6 +37,7 @@ export function buildPreloadScript(desktopToken: string, platform: string): stri
   const grabListeners = new Set();
   const projectorListeners = new Set();
   const updateListeners = new Set();
+  const confirmExitListeners = new Set();
   let sseStarted = false;
 
   function startDesktopEventStream() {
@@ -75,6 +76,8 @@ export function buildPreloadScript(desktopToken: string, platform: string): stri
                 for (const fn of projectorListeners) fn(payload);
               } else if (name === "updater-status") {
                 for (const fn of updateListeners) fn(payload);
+              } else if (name === "confirm-exit") {
+                for (const fn of confirmExitListeners) fn(payload);
               }
             } catch {}
           };
@@ -257,6 +260,16 @@ export function buildPreloadScript(desktopToken: string, platform: string): stri
         return function () {
           updateListeners.delete(cb);
         };
+      },
+      onConfirmExit: function (cb) {
+        confirmExitListeners.add(cb);
+        startDesktopEventStream();
+        return function () {
+          confirmExitListeners.delete(cb);
+        };
+      },
+      respondExitConfirm: function (confirm) {
+        return postJson("/api/desktop/exit/respond", { confirm: Boolean(confirm) });
       },
     }),
     configurable: false,

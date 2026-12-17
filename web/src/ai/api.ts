@@ -73,6 +73,24 @@ export async function getHealth(): Promise<HealthInfo> {
   }
 }
 
+export interface LatestVersionInfo {
+  ok: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseUrl: string;
+}
+
+export async function checkLatestVersion(): Promise<LatestVersionInfo | null> {
+  try {
+    const res = await fetch('/api/version/latest', { signal: AbortSignal.timeout(5000), cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as LatestVersionInfo;
+  } catch {
+    return null;
+  }
+}
+
 export async function getUsage(): Promise<UsageInfo> {
   try {
     const res = await fetch('/api/usage', { headers: headers(), cache: 'no-store' });

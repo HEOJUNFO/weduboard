@@ -31,6 +31,27 @@ function readPackageVersion(): string {
 
 export const VERSION = readPackageVersion();
 
+function parseSemver(raw: string): [number, number, number, string] | null {
+  const m = raw.trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ?? ''];
+}
+
+export function isNewerVersion(latest: string, current: string): boolean {
+  const a = parseSemver(latest);
+  const b = parseSemver(current);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return (a[i] as number) > (b[i] as number);
+  }
+  if (!a[3] && b[3]) return true;
+  if (a[3] && !b[3]) return false;
+  return a[3] > b[3];
+}
+
+let cachedLatest: { checkedAt: number; version: string; releaseUrl: string } | null = null;
+const LATEST_CACHE_TTL_MS = 10 * 60 * 1000;
+
 export function registerMisc(app: FastifyInstance, version = VERSION) {
   // 健康检查：不触发任何模型调用
   app.get('/api/health', async () => {
@@ -57,6 +78,45 @@ export function registerMisc(app: FastifyInstance, version = VERSION) {
       visionCapability: describeVisionCapability(),
       version,
     };
+  });
+
+  // 静默检查官方最新版本（供浏览器端/开发态启动提醒；离线或超时静默降级，不阻塞启动）
+  app.get('/api/version/latest', async () => {
+    const now = Date.now();
+    if (cachedLatest && now - cachedLatest.checkedAt < LATEST_CACHE_TTL_MS) {
+      return {
+        ok: true,
+        currentVersion: version,
+        latestVersion: cachedLatest.version,
+        updateAvailable: isNewerVersion(cachedLatest.version, version),
+        releaseUrl: cachedLatest.releaseUrl,
+      };
+    }
+    const base = (process.env.WEDUBOARD_RELEASE_BASE_URL?.trim() || 'https://dl.weduboard.com/releases').replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${base}/latest.json`, {
+        signal: AbortSignal.timeout(4000),
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        return { ok: false, currentVersion: version, latestVersion: '', updateAvailable: false, releaseUrl: 'https://weduboard.com' };
+      }
+      const data = (await res.json()) as { version?: unknown };
+      const latestVersion = typeof data?.version === 'string' ? data.version.trim().replace(/^v/i, '') : '';
+      if (!latestVersion) {
+        return { ok: false, currentVersion: version, latestVersion: '', updateAvailable: false, releaseUrl: 'https://weduboard.com' };
+      }
+      cachedLatest = { checkedAt: now, version: latestVersion, releaseUrl: 'https://weduboard.com' };
+      return {
+        ok: true,
+        currentVersion: version,
+        latestVersion,
+        updateAvailable: isNewerVersion(latestVersion, version),
+        releaseUrl: 'https://weduboard.com',
+      };
+    } catch {
+      return { ok: false, currentVersion: version, latestVersion: '', updateAvailable: false, releaseUrl: 'https://weduboard.com' };
+    }
   });
 
   const streams = new Set<() => void>();

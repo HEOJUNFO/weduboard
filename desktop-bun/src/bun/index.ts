@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
-import { ApplicationMenu, BrowserWindow, GlobalShortcut, PATHS, Screen, Updater, Utils } from "electrobun/main";
+import Electrobun, { ApplicationMenu, BrowserWindow, GlobalShortcut, PATHS, Screen, Updater, Utils } from "electrobun/main";
 import type { UpdateStatusEntry } from "electrobun/main";
 import { writeFile } from "node:fs/promises";
 import { exportData } from "../../../server/src/storage/backup.ts";
@@ -61,6 +61,51 @@ function broadcastDesktopEvent(event: string, payload: unknown) {
 let serverPort = 0;
 let mainWindow: BrowserWindow | null = null;
 let projectorWindow: BrowserWindow | null = null;
+let allowExit = false;
+let exitConfirmPending = false;
+let shutdownFn: (() => Promise<void>) | null = null;
+
+async function performConfirmedExit() {
+	allowExit = true;
+	exitConfirmPending = false;
+	if (shutdownFn) {
+		await shutdownFn().catch(() => undefined);
+	}
+	Utils.quit(0);
+}
+
+function requestExitConfirmation(trigger: "close" | "quit") {
+	if (allowExit || exitConfirmPending) return;
+	exitConfirmPending = true;
+	if (desktopListeners.size > 0 && mainWindow) {
+		try {
+			mainWindow.focus();
+		} catch {
+			/* ignore */
+		}
+		broadcastDesktopEvent("confirm-exit", { trigger });
+		return;
+	}
+	void Utils.showMessageBox({
+		type: "question",
+		title: "退出 WeduBoard",
+		message: "确定要退出 WeduBoard 吗？",
+		detail: "当前板书和试卷数据会自动保存在本机。",
+		buttons: ["退出", "取消"],
+		defaultId: 1,
+		cancelId: 1,
+	})
+		.then(({ response }) => {
+			if (response === 0) {
+				void performConfirmedExit();
+			} else {
+				exitConfirmPending = false;
+			}
+		})
+		.catch(() => {
+			exitConfirmPending = false;
+		});
+}
 
 function targetUrl(query = ""): string {
 	const base = devUrl || `http://127.0.0.1:${serverPort}/`;
@@ -268,9 +313,8 @@ function describeUpdateStatus(entry: UpdateStatusEntry): string {
 		case "downloading-patch":
 		case "downloading-full-bundle":
 		case "download-progress": {
-			const pct = typeof entry.details?.progress === "number" ? Math.round(entry.details.progress) : null;
 			const kind = entry.status === "downloading-patch" || entry.details?.usedPatchPath ? "增量补丁" : "更新包";
-			return pct != null ? `正在下载${kind}（${pct}%）…` : `正在下载${kind}…`;
+			return `正在下载${kind}…`;
 		}
 		case "applying-patch":
 		case "decompressing":
@@ -434,10 +478,12 @@ async function runApplyUpdate(): Promise<{ ok: boolean; message?: string }> {
 		return { ok: false, message: "开发模式不支持自动重启更新" };
 	}
 	try {
+		allowExit = true;
 		updateAndBroadcast({ status: "applying", message: "正在替换并重启到新版本…", error: "" });
 		await Updater.applyUpdate();
 		return { ok: true };
 	} catch (err) {
+		allowExit = false;
 		const msg = err instanceof Error ? err.message : String(err);
 		updateAndBroadcast({ status: "error", error: msg, message: `应用更新失败：${msg}` });
 		return { ok: false, message: msg };
@@ -472,6 +518,17 @@ function registerDesktopRoutes(app: FastifyInstance, repo: Repo) {
 	app.post("/api/desktop/update/check", async () => runCheckForUpdate(false));
 	app.post("/api/desktop/update/download", async () => runDownloadUpdate());
 	app.post("/api/desktop/update/apply", async () => runApplyUpdate());
+	app.post<{ Body: { confirm?: boolean } }>("/api/desktop/exit/respond", async (req) => {
+		const confirmed = Boolean(req.body?.confirm);
+		if (!confirmed) {
+			exitConfirmPending = false;
+			return { ok: true, exiting: false };
+		}
+		setTimeout(() => {
+			void performConfirmedExit();
+		}, 20);
+		return { ok: true, exiting: true };
+	});
 
 	app.get("/api/desktop/events", async (_req, reply) => {
 		reply.hijack();
@@ -503,6 +560,9 @@ function registerDesktopRoutes(app: FastifyInstance, repo: Repo) {
 		res.on("close", () => {
 			clearInterval(ping);
 			desktopListeners.delete(send);
+			if (desktopListeners.size === 0 && !allowExit) {
+				exitConfirmPending = false;
+			}
 		});
 	});
 }
@@ -586,29 +646,48 @@ async function boot() {
 		/* 快捷键冲突时降级至菜单入口 */
 	}
 
-	// 正式安装版启动 8 秒后静默检查一次增量更新（离线或失败不打扰用户）
+	// 正式安装版启动后立即静默检查一次增量更新（离线或失败不打扰用户）
 	if (paths.isPackaged && updateSnapshot.supported) {
 		setTimeout(() => {
 			void runCheckForUpdate(true);
-		}, 8_000);
+		}, 1_500);
 	}
 
-	const shutdown = async () => {
-		try {
-			GlobalShortcut.unregisterAll();
-		} catch {
-			/* ignore */
-		}
-		if (projectorWindow) {
+	let shutdownPromise: Promise<void> | null = null;
+	const shutdown = () => {
+		if (shutdownPromise) return shutdownPromise;
+		shutdownPromise = (async () => {
 			try {
-				projectorWindow.close();
+				GlobalShortcut.unregisterAll();
 			} catch {
 				/* ignore */
 			}
-			projectorWindow = null;
-		}
-		await started.close().catch(() => undefined);
+			if (projectorWindow) {
+				try {
+					projectorWindow.close();
+				} catch {
+					/* ignore */
+				}
+				projectorWindow = null;
+			}
+			await started.close().catch(() => undefined);
+		})();
+		return shutdownPromise;
 	};
+	shutdownFn = shutdown;
+
+	mainWindow.on("will-close", (event) => {
+		if (allowExit) return;
+		const ev = event as { response?: { allow: boolean } };
+		ev.response = { allow: false };
+		setTimeout(() => requestExitConfirmation("close"), 0);
+	});
+
+	Electrobun.events.on("before-quit", (event: { response?: { allow: boolean } }) => {
+		if (allowExit) return;
+		event.response = { allow: false };
+		setTimeout(() => requestExitConfirmation("quit"), 0);
+	});
 
 	mainWindow.on("close", () => {
 		mainWindow = null;
@@ -617,6 +696,7 @@ async function boot() {
 
 	for (const sig of ["SIGINT", "SIGTERM"] as const) {
 		process.once(sig, () => {
+			allowExit = true;
 			void shutdown().finally(() => process.exit(0));
 		});
 	}
