@@ -28,6 +28,7 @@ export async function buildApp(
     serveWeb?: boolean;
     webDist?: string;
     desktopToken?: string;
+    appVersion?: string;
     kgAutoWeaveDebounceMs?: number;
     onRegisterRoutes?: (app: FastifyInstance, repo: Repo) => void;
   } = {},
@@ -96,7 +97,7 @@ export async function buildApp(
   }
 
   registerData(app, repo);
-  registerMisc(app);
+  registerMisc(app, opts.appVersion);
   registerRecognize(app);
   registerGenerate(app, repo);
   registerFigure(app);

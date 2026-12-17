@@ -10,7 +10,7 @@ const SITE_URL = 'https://weduboard.com';
 const GITHUB_URL = 'https://github.com/wy51ai/weduboard';
 const ATOMGIT_URL = 'https://gitcode.com/wy51ai/weduboard';
 const CONTACT_EMAIL = 'jojo59787231@gmail.com';
-const APP_VERSION = '0.2.0';
+const APP_VERSION = __APP_VERSION__;
 
 interface SocialAccount {
   id: string;

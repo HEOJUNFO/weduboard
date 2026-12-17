@@ -262,7 +262,6 @@ export function AiFigurePanel({ card, parentFigures = [], target, aiReady, onAtt
       {engine === 'image' && !imageModelName && (
         <div className="notice info small">
           <b>尚未配置专用生图模型</b>
-          <p>内置支持通义千问 Qwen-Image、豆包 Seedream、硅基流动（Qwen-Image / Kolors / FLUX）、OpenAI（gpt-image-1 / dall-e-3）及智谱 / OpenRouter 等兼容生图接口。</p>
           <div className="actions" style={{ marginTop: 6 }}>
             <button type="button" className="btn-primary btn-sm" onClick={() => ui.openSettings('models')}>
               去配置生图模型

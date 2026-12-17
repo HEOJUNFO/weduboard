@@ -1,15 +1,37 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { authRequired, identify } from '../auth.js';
-import { missingModelEnv } from '../config.js';
+import { SERVER_ROOT, missingModelEnv } from '../config.js';
 import { ApiError } from '../errors.js';
 import { describeVisionCapability, effectiveSelfCheck, isAnyModelConfigured, resolveModelEndpoint } from '../harness/modelRouter.js';
 import { cancelJob, getJob } from '../jobs.js';
 import { subscribeModelActivity } from '../modelActivity.js';
 import { usageFor } from '../usage.js';
 
-export const VERSION = '0.2.0';
+function readPackageVersion(): string {
+  const candidates: string[] = [];
+  if (typeof import.meta.url === 'string' && import.meta.url.startsWith('file:')) {
+    const here = dirname(fileURLToPath(import.meta.url));
+    candidates.push(resolve(here, '..', '..', '..', 'package.json'), resolve(here, '..', '..', 'package.json'));
+  }
+  candidates.push(resolve(SERVER_ROOT, '..', 'package.json'), resolve(SERVER_ROOT, 'package.json'));
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(candidate, 'utf8')) as { version?: unknown };
+      if (typeof parsed.version === 'string' && parsed.version.trim()) return parsed.version.trim();
+    } catch {
+      /* ignore */
+    }
+  }
+  return '0.0.0';
+}
 
-export function registerMisc(app: FastifyInstance) {
+export const VERSION = readPackageVersion();
+
+export function registerMisc(app: FastifyInstance, version = VERSION) {
   // 健康检查：不触发任何模型调用
   app.get('/api/health', async () => {
     const configured = isAnyModelConfigured();
@@ -33,7 +55,7 @@ export function registerMisc(app: FastifyInstance) {
         image: img ? `${img.providerName} · ${img.model}` : null,
       },
       visionCapability: describeVisionCapability(),
-      version: VERSION,
+      version,
     };
   });
 

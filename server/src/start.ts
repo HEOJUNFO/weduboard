@@ -10,6 +10,7 @@ export interface StartServerOptions {
   dbPath?: string;
   webDist?: string;
   desktopToken?: string;
+  appVersion?: string;
   logger?: boolean;
   onRegisterRoutes?: (app: FastifyInstance, repo: Repo) => void;
 }
@@ -38,6 +39,7 @@ export async function startServer(opts: StartServerOptions = {}) {
       logger: opts.logger,
       webDist: opts.webDist,
       desktopToken: opts.desktopToken,
+      appVersion: opts.appVersion,
       onRegisterRoutes: opts.onRegisterRoutes,
     });
     await app.listen({ port, host });

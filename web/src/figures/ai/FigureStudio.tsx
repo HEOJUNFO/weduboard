@@ -356,7 +356,7 @@ export function FigureStudio({
                 </span>
               ) : (
                 <div className="notice info small" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <span>尚未配置专用生图模型（内置支持通义千问 Qwen-Image / 豆包 Seedream / 硅基流动 / OpenAI 等）</span>
+                  <span>尚未配置专用生图模型</span>
                   <button type="button" className="btn-primary btn-sm" onClick={() => ui.openSettings('models')}>
                     去配置生图模型
                   </button>

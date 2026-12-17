@@ -202,7 +202,7 @@ export function SettingsPopover({
           }}
         >
           <Icon name="heart" size={14} />
-          <span>关注我</span>
+          <span>关于</span>
         </button>
         <button
           type="button"

@@ -11,7 +11,10 @@ import { exportData } from "../../../server/src/storage/backup.ts";
 import type { Repo } from "../../../server/src/storage/repo.ts";
 import { identify } from "../../../server/src/auth.ts";
 import { startServer } from "../../../server/src/start.ts";
+import rootPkg from "../../../package.json";
 import { buildPreloadScript } from "./preload.ts";
+
+const APP_VERSION = rootPkg.version;
 
 const devUrl = process.env["WEDUBOARD_DEV_URL"]?.trim();
 const desktopToken = randomBytes(32).toString("hex");
@@ -237,7 +240,7 @@ interface DesktopUpdateSnapshot {
 let isPackagedRuntime = false;
 let updateSnapshot: DesktopUpdateSnapshot = {
 	supported: false,
-	currentVersion: "0.2.0",
+	currentVersion: APP_VERSION,
 	channel: "dev",
 	baseUrl: "",
 	status: "idle",
@@ -309,7 +312,7 @@ async function initUpdaterState(isPackaged: boolean) {
 		updateSnapshot = {
 			...updateSnapshot,
 			supported: Boolean(local.baseUrl),
-			currentVersion: local.version || "0.2.0",
+			currentVersion: local.version || APP_VERSION,
 			channel: local.channel || "stable",
 			baseUrl: local.baseUrl || "",
 			status: "idle",
@@ -558,6 +561,7 @@ async function boot() {
 		dbPath: paths.dbPath,
 		webDist: paths.webDist,
 		desktopToken,
+		appVersion: APP_VERSION,
 		logger: !paths.isPackaged,
 		onRegisterRoutes: registerDesktopRoutes,
 	});
