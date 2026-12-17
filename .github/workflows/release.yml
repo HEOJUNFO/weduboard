@@ -94,6 +94,7 @@ jobs:
 
   publish:
     needs: build
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -158,7 +159,6 @@ jobs:
           ls -la out/r2 out/github
 
       - name: Upload updater & installers to Cloudflare R2
-        if: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_ENDPOINT != '' && secrets.R2_BUCKET != '' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -166,6 +166,14 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "$R2_ENDPOINT" ] || [ -z "$R2_BUCKET" ]; then
+            echo "R2 secrets not fully configured; skipping R2 upload."
+            exit 0
+          fi
+          if [ -z "$(ls -A out/r2 2>/dev/null)" ]; then
+            echo "No artifacts found in out/r2; skipping R2 upload."
+            exit 0
+          fi
           # 1. 先上传二进制包与补丁（长缓存）
           aws s3 cp out/r2/ "s3://${R2_BUCKET}/releases/" \
             --endpoint-url "${R2_ENDPOINT}" \
