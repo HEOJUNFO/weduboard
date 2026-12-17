@@ -224,6 +224,10 @@ export interface TokenUsage {
   input_tokens?: number;
   output_tokens?: number;
   total_tokens?: number;
+  prompt_cache_hit_tokens?: number;
+  cache_read_input_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number } | null;
+  input_tokens_details?: { cached_tokens?: number } | null;
 }
 
 // 只持久化响应中的计数，不保存请求、响应内容或凭据。
@@ -235,15 +239,22 @@ export function trackTokenUsage(
   const input = count(usage?.prompt_tokens) ?? count(usage?.input_tokens);
   const output = count(usage?.completion_tokens) ?? count(usage?.output_tokens);
   const total = count(usage?.total_tokens);
+  const rawCached =
+    count(usage?.prompt_tokens_details?.cached_tokens) ??
+    count(usage?.input_tokens_details?.cached_tokens) ??
+    count(usage?.prompt_cache_hit_tokens) ??
+    count(usage?.cache_read_input_tokens) ??
+    0;
+  const cachedInput = input != null ? Math.min(rawCached, input) : rawCached;
   const sum = Math.max(total ?? 0, (input ?? 0) + (output ?? 0));
   const unreported = input == null && output == null && total == null;
   try {
-    activeHarnessStore?.addTokenUsage(ep, input ?? 0, output ?? 0, sum, unreported);
+    activeHarnessStore?.addTokenUsage(ep, input ?? 0, output ?? 0, sum, unreported, cachedInput);
   } catch (err) {
     // 统计写入失败不能让已完成的上游调用被重试。
     console.warn('Token 用量写入失败', err);
   }
-  return { input: input ?? 0, output: output ?? 0 };
+  return { input: input ?? 0, output: output ?? 0, cachedInput };
 }
 
 function resolveFromSlot(store: HarnessStore, slot: SlotBinding | null): ResolvedEndpoint | null {

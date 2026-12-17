@@ -977,10 +977,18 @@ export function App() {
           <div className="board-status-row">
             <SaveStatus state={saveState} online={online} tutorial={!!store.board.tutorial} />
             {!store.board.tutorial && online && health.status === 'ok' && <ModelStatus info={health.info} />}
+            {!tourActive && !store.board.tutorial && (
+              <button
+                type="button"
+                className="board-credit-btn"
+                title="作者 WY · 开源软件（AGPL-3.0）· 闭源商用请先取得授权 · 点击查看关于"
+                aria-label="作者 WY，点击查看关于与许可说明"
+                onClick={() => ui.openSettings('about')}
+              >
+                WY
+              </button>
+            )}
           </div>
-          {!tourActive && (
-            <small className="board-credit">作者 <strong>WY</strong> · 开源软件 · 闭源商用请先取得授权</small>
-          )}
         </div>
       )}
       {saveState.kind === 'unavailable' && !store.board.tutorial && (

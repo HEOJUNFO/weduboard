@@ -43,7 +43,7 @@ function chatReply(res: ServerResponse, contentObj: unknown) {
   const text = typeof contentObj === 'string' ? contentObj : JSON.stringify(contentObj);
   writeJson(res, 200, {
     choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
-    usage: { prompt_tokens: 20, completion_tokens: 30 },
+    usage: { prompt_tokens: 20, completion_tokens: 30, prompt_tokens_details: { cached_tokens: 12 } },
   });
 }
 
@@ -702,21 +702,28 @@ try {
     const vision = today.find((r) => r.model === 'vis-model');
     assert.equal(vision.providerId, 'prov_test');
     assert.equal(vision.inputTokens, vision.calls * 20);
+    assert.equal(vision.cachedInputTokens, vision.calls * 12);
     assert.equal(vision.outputTokens, vision.calls * 30);
     assert.equal(vision.totalTokens, vision.calls * 50);
     assert.equal(today.find((r) => r.model.startsWith('doubao-seedream')).totalTokens, 71);
     assert.equal(today.find((r) => r.model.startsWith('qwen-image')).unreported, 2);
-    sqlite.exec(`INSERT INTO ai_token_usage
-      SELECT date(day, '-7 days'), provider_id, provider_name, model, 1, 0, 3, 4, 7
+    sqlite.exec(`INSERT INTO ai_token_usage (day, provider_id, provider_name, model, calls, unreported, input_tokens, output_tokens, total_tokens, cached_input_tokens)
+      SELECT date(day, '-7 days'), provider_id, provider_name, model, 1, 0, 3, 4, 7, 2
       FROM ai_token_usage WHERE model = 'vis-model'`);
     assert.deepEqual(await usage(7), today);
     const month = await usage(30);
     assert.equal(month.find((r) => r.model === 'vis-model').totalTokens, vision.totalTokens + 7);
+    assert.equal(month.find((r) => r.model === 'vis-model').cachedInputTokens, vision.cachedInputTokens + 2);
     assert.deepEqual(await usage(0), month);
     const reopened = openDatabase(dbPath);
     assert.equal(reopened.prepare("SELECT SUM(total_tokens) AS total FROM ai_token_usage WHERE model='vis-model'").get().total, vision.totalTokens + 7);
+    assert.equal(reopened.prepare("SELECT SUM(cached_input_tokens) AS cached FROM ai_token_usage WHERE model='vis-model'").get().cached, vision.cachedInputTokens + 2);
     reopened.close();
-    ok('Token 用量按服务与模型累计、跨日筛选、生图缺报、持久化与凭据隔离');
+    const { trackTokenUsage } = await import('../server/src/harness/modelRouter.ts');
+    assert.equal(trackTokenUsage({ providerId: 'prov_cache_test', providerName: 'DeepSeek', model: 'deepseek-chat' }, { prompt_tokens: 100, completion_tokens: 20, prompt_cache_hit_tokens: 80 }).cachedInput, 80);
+    assert.equal(trackTokenUsage({ providerId: 'prov_cache_test', providerName: 'DeepSeek', model: 'deepseek-chat' }, { prompt_tokens: 50, completion_tokens: 10, cache_read_input_tokens: 99 }).cachedInput, 50);
+    sqlite.exec("DELETE FROM ai_token_usage WHERE provider_id = 'prov_cache_test'");
+    ok('Token 用量按服务与模型累计、缓存命中统计、跨日筛选、生图缺报、持久化与凭据隔离');
 
     const { formatTokens, estimate } = await import('../web/src/harness/tokenUsage.ts');
     for (const [unit, factor] of Object.entries({ K: 1e3, M: 1e6, B: 1e9, 千: 1e3, 万: 1e4, 百万: 1e6, 亿: 1e8 })) {

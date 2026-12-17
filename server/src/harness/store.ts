@@ -143,18 +143,19 @@ export class HarnessStore {
 
   addTokenUsage(
     ep: { providerId: string; providerName: string; model: string },
-    input: number, output: number, total: number, unreported: boolean,
+    input: number, output: number, total: number, unreported: boolean, cachedInput = 0,
   ) {
     this.db.prepare(`
-      INSERT INTO ai_token_usage (day, provider_id, provider_name, model, calls, unreported, input_tokens, output_tokens, total_tokens)
-      VALUES (date('now', 'localtime'), ?, ?, ?, 1, ?, ?, ?, ?)
+      INSERT INTO ai_token_usage (day, provider_id, provider_name, model, calls, unreported, input_tokens, output_tokens, total_tokens, cached_input_tokens)
+      VALUES (date('now', 'localtime'), ?, ?, ?, 1, ?, ?, ?, ?, ?)
       ON CONFLICT(day, provider_id, model) DO UPDATE SET
         provider_name = excluded.provider_name, calls = calls + 1,
         unreported = unreported + excluded.unreported,
         input_tokens = input_tokens + excluded.input_tokens,
         output_tokens = output_tokens + excluded.output_tokens,
-        total_tokens = total_tokens + excluded.total_tokens
-    `).run(ep.providerId, ep.providerName, ep.model, Number(unreported), input, output, total);
+        total_tokens = total_tokens + excluded.total_tokens,
+        cached_input_tokens = cached_input_tokens + excluded.cached_input_tokens
+    `).run(ep.providerId, ep.providerName, ep.model, Number(unreported), input, output, total, cachedInput);
   }
 
   setTokenPrice(providerId: string, model: string, price: { currency: 'USD' | 'CNY'; input: number; output: number } | null) {
@@ -173,6 +174,7 @@ export class HarnessStore {
       SELECT u.provider_id AS providerId, COALESCE(p.name, u.provider_name) AS providerName, u.model,
         SUM(u.calls) AS calls, SUM(u.unreported) AS unreported,
         SUM(u.input_tokens) AS inputTokens, SUM(u.output_tokens) AS outputTokens, SUM(u.total_tokens) AS totalTokens,
+        SUM(u.cached_input_tokens) AS cachedInputTokens,
         MAX(u.day) AS lastDay, p.base_url AS baseUrl, price.value AS priceJson
       FROM ai_token_usage u LEFT JOIN ai_providers p ON p.id = u.provider_id
       LEFT JOIN ai_settings price ON price.key = 'token-price:' || json_array(u.provider_id, u.model)

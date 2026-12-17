@@ -476,6 +476,13 @@ export const MIGRATIONS: readonly Migration[] = [
       ) WITHOUT ROWID;
     `,
   },
+  {
+    version: 17,
+    name: 'Token 用量表记录缓存命中输入 Token',
+    up: `
+      ALTER TABLE ai_token_usage ADD COLUMN cached_input_tokens INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /** 题目内容指纹（去空白/全角标点与题号前缀后取 SHA-256 前 32 位），用于批量导入去重。 */

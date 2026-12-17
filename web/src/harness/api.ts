@@ -379,6 +379,7 @@ export interface TokenUsageRow {
   calls: number;
   unreported: number;
   inputTokens: number;
+  cachedInputTokens: number;
   outputTokens: number;
   totalTokens: number;
   lastDay: string;

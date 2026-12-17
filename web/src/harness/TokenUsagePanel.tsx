@@ -30,9 +30,11 @@ export function TokenUsagePanel() {
     return () => { active = false; };
   }, [days, revision]);
 
-  const sum = (key: 'inputTokens' | 'outputTokens' | 'totalTokens' | 'calls' | 'unreported') =>
-    rows.reduce((n, row) => n + row[key], 0);
+  const sum = (key: 'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'totalTokens' | 'calls' | 'unreported') =>
+    rows.reduce((n, row) => n + (row[key] ?? 0), 0);
   const total = sum('totalTokens');
+  const inputTotal = sum('inputTokens');
+  const cachedTotal = sum('cachedInputTokens');
   const missing = sum('unreported');
   const calls = sum('calls');
   const noUsage = calls > 0 && missing === calls;
@@ -42,13 +44,20 @@ export function TokenUsagePanel() {
     if (cost) totals.set(cost.currency, (totals.get(cost.currency) ?? 0) + cost.cost);
   }
   const incomplete = costs.filter((cost) => !cost || cost.partial).length;
-  const noDetails = noUsage || (total > 0 && !sum('inputTokens') && !sum('outputTokens'));
+  const noDetails = noUsage || (total > 0 && !inputTotal && !sum('outputTokens'));
+  const cacheRate = !noDetails && inputTotal > 0 ? (cachedTotal / inputTotal) * 100 : null;
   const metrics = [
-    ['总 Token', noUsage ? null : total],
-    ['输入 Token', noDetails ? null : sum('inputTokens')],
-    ['输出 Token', noDetails ? null : sum('outputTokens')],
-    ['调用次数', calls],
-  ] as const;
+    { label: '总 Token', value: noUsage ? null : total },
+    { label: '输入 Token', value: noDetails ? null : inputTotal },
+    {
+      label: '缓存命中',
+      value: noDetails ? null : cachedTotal,
+      sub: cacheRate !== null ? `命中率 ${cacheRate.toFixed(1)}%` : undefined,
+      isCache: true,
+    },
+    { label: '输出 Token', value: noDetails ? null : sum('outputTokens') },
+    { label: '调用次数', value: calls, isCount: true },
+  ];
 
   return (
     <section className="harness-card token-usage">
@@ -67,10 +76,14 @@ export function TokenUsagePanel() {
         error ? <div className="harness-empty" role="alert">{error}</div> : (
           <>
             <dl className="token-metrics">
-              {metrics.map(([label, value]) => (
-                <div key={label}><dt>{label}</dt><dd title={value === null ? undefined : format(value)}>
-                  {value === null ? '—' : label === '调用次数' ? format(value) : formatTokens(value, unit)}
-                </dd></div>
+              {metrics.map((m) => (
+                <div key={m.label} className={m.isCache && cachedTotal > 0 ? 'is-cache' : undefined}>
+                  <dt>{m.label}</dt>
+                  <dd title={m.value === null ? undefined : format(m.value)}>
+                    {m.value === null ? '—' : m.isCount ? format(m.value) : formatTokens(m.value, unit)}
+                  </dd>
+                  {m.sub && <small className="token-metric-sub">{m.sub}</small>}
+                </div>
               ))}
             </dl>
             {rows.length > 0 && (
@@ -85,19 +98,31 @@ export function TokenUsagePanel() {
             ) : (
               <div className="token-table">
                 <table aria-label="各模型 Token 用量">
-                  <thead><tr><th>模型 / 服务商</th><th>调用次数</th><th>输入</th><th>输出</th><th>总 Token</th><th>用量占比</th><th>预估费用</th></tr></thead>
+                  <thead><tr><th>模型 / 服务商</th><th>调用次数</th><th>输入</th><th>缓存命中</th><th>输出</th><th>总 Token</th><th>用量占比</th><th>预估费用</th></tr></thead>
                   <tbody>
                     {rows.map((row, index) => {
                       const cost = costs[index];
                       const share = total ? row.totalTokens / total * 100 : 0;
                       const unknown = row.unreported === row.calls;
                       const noSplit = unknown || (row.totalTokens > 0 && !row.inputTokens && !row.outputTokens);
+                      const cached = row.cachedInputTokens ?? 0;
+                      const hitPct = row.inputTokens > 0 ? (cached / row.inputTokens) * 100 : 0;
                       return (
                         <Fragment key={JSON.stringify([row.providerId, row.model])}>
                           <tr>
                             <td title={`最近调用 ${row.lastDay}`}>{row.model}<small>{row.providerName}</small></td>
                             <td>{format(row.calls)}{row.unreported > 0 && <small>{format(row.unreported)} 次未上报</small>}</td>
                             <td title={noSplit ? undefined : format(row.inputTokens)}>{noSplit ? '—' : formatTokens(row.inputTokens, unit)}</td>
+                            <td title={noSplit ? undefined : cached > 0 ? `缓存命中 ${format(cached)} / 输入 ${format(row.inputTokens)}` : '未命中缓存或上游未返回缓存明细'}>
+                              {noSplit ? '—' : cached > 0 ? (
+                                <>
+                                  <span className="token-cache-val">{formatTokens(cached, unit)}</span>
+                                  <small>命中 {hitPct.toFixed(1)}%</small>
+                                </>
+                              ) : (
+                                '0'
+                              )}
+                            </td>
                             <td title={noSplit ? undefined : format(row.outputTokens)}>{noSplit ? '—' : formatTokens(row.outputTokens, unit)}</td>
                             <td title={unknown ? undefined : format(row.totalTokens)}><strong>{unknown ? '—' : formatTokens(row.totalTokens, unit)}</strong></td>
                             <td>{unknown || !total ? '—' : (
@@ -115,7 +140,7 @@ export function TokenUsagePanel() {
                             </td>
                           </tr>
                           {editing === row && (
-                            <tr><td colSpan={7}>
+                            <tr><td colSpan={8}>
                               <TokenPriceEditor row={row} onClose={() => setEditing(null)} onSaved={() => setRevision((n) => n + 1)} />
                             </td></tr>
                           )}
@@ -127,7 +152,7 @@ export function TokenUsagePanel() {
               </div>
             )}
             <p className="token-note">
-              按本机日期统计，含连通性测试和重试。仅按已上报的输入、输出和当前单价估算，未计缓存折扣、阶梯价和按张收费。
+              按本机日期统计，含连通性测试和重试。缓存命中取自上游返回的缓存输入 Token（如 OpenAI / DeepSeek / 豆包等自动前缀缓存）；预估费用仍按标准输入输出单价计算，未计缓存折扣、阶梯价和按张收费。
               {rows.some((row) => row.reference) && <> 参考价来自 Models.dev（{priceDate}）。</>}
               {rows.some((row) => row.subscription) && <strong>OpenCode Go 显示按量等值费用，实际扣款以订阅账单为准。</strong>}
               {missing > 0 && <strong>有 {format(missing)} 次调用未返回 Token 用量，仅计入调用次数。</strong>}
