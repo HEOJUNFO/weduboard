@@ -42,3 +42,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# Apple signing archives and API keys
+*.p12
+*.p8
+*.certSigningRequest
