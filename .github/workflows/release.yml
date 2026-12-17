@@ -28,22 +28,22 @@ jobs:
             label: macOS (Apple Silicon)
             runner: macos-latest
             installer_glob: "*.dmg"
-            canonical_installer: WeduBoard-macos-arm64.dmg
+            canonical_installer: macos-arm64-WeduBoard.dmg
           - id: macos-x64
             label: macOS (Intel)
             runner: macos-15-intel
             installer_glob: "*.dmg"
-            canonical_installer: WeduBoard-macos-x64.dmg
+            canonical_installer: macos-x64-WeduBoard.dmg
           - id: win-x64
             label: Windows (x64)
             runner: windows-latest
-            installer_glob: "*Setup*.exe"
-            canonical_installer: WeduBoard-win-x64-Setup.exe
+            installer_glob: "*Setup*.zip"
+            canonical_installer: win-x64-WeduBoard-Setup.zip
           - id: linux-x64
-            label: Linux (x64 AppImage)
+            label: Linux (x64)
             runner: ubuntu-latest
-            installer_glob: "*.AppImage"
-            canonical_installer: WeduBoard-linux-x64.AppImage
+            installer_glob: "*Setup*.tar.gz"
+            canonical_installer: linux-x64-WeduBoard-Setup.tar.gz
 
     steps:
       - name: Checkout
@@ -130,10 +130,10 @@ jobs:
             const base = process.env.RELEASE_BASE_URL.replace(/\/+$/, "");
             const version = process.argv[1];
             const defs = [
-              { id: "mac-arm64", name: "macOS (Apple Silicon)", file: "WeduBoard-macos-arm64.dmg" },
-              { id: "mac-x64", name: "macOS (Intel)", file: "WeduBoard-macos-x64.dmg" },
-              { id: "win-x64", name: "Windows (x64)", file: "WeduBoard-win-x64-Setup.exe" },
-              { id: "linux-x64", name: "Linux (AppImage)", file: "WeduBoard-linux-x64.AppImage" }
+              { id: "mac-arm64", name: "macOS (Apple Silicon)", file: "macos-arm64-WeduBoard.dmg" },
+              { id: "mac-x64", name: "macOS (Intel)", file: "macos-x64-WeduBoard.dmg" },
+              { id: "win-x64", name: "Windows (x64)", file: "win-x64-WeduBoard-Setup.zip" },
+              { id: "linux-x64", name: "Linux (x64)", file: "linux-x64-WeduBoard-Setup.tar.gz" }
             ];
             const platforms = defs.map((d) => {
               const fp = `out/github/${d.file}`;

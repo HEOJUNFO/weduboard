@@ -14,10 +14,10 @@
 
 | 平台 | 适用环境 | 直链下载（Cloudflare R2） |
 |---|---|---|
-| **macOS (Apple Silicon)** | M1 / M2 / M3 / M4 芯片 | [WeduBoard-macos-arm64.dmg](https://dl.weduboard.com/releases/WeduBoard-macos-arm64.dmg) |
-| **macOS (Intel)** | Intel 芯片 Mac | [WeduBoard-macos-x64.dmg](https://dl.weduboard.com/releases/WeduBoard-macos-x64.dmg) |
-| **Windows (64位)** | Windows 10 / 11 (x64) | [WeduBoard-win-x64-Setup.exe](https://dl.weduboard.com/releases/WeduBoard-win-x64-Setup.exe) |
-| **Linux (AppImage)** | Ubuntu / Debian 等 (x64) | [WeduBoard-linux-x64.AppImage](https://dl.weduboard.com/releases/WeduBoard-linux-x64.AppImage) |
+| **macOS (Apple Silicon)** | M1 / M2 / M3 / M4 芯片 | [macos-arm64-WeduBoard.dmg](https://dl.weduboard.com/releases/macos-arm64-WeduBoard.dmg) |
+| **macOS (Intel)** | Intel 芯片 Mac | [macos-x64-WeduBoard.dmg](https://dl.weduboard.com/releases/macos-x64-WeduBoard.dmg) |
+| **Windows (64位)** | Windows 10 / 11 (x64) | [win-x64-WeduBoard-Setup.zip](https://dl.weduboard.com/releases/win-x64-WeduBoard-Setup.zip) |
+| **Linux (x64)** | Ubuntu / Debian 等 (x64) | [linux-x64-WeduBoard-Setup.tar.gz](https://dl.weduboard.com/releases/linux-x64-WeduBoard-Setup.tar.gz) |
 
 备用发布页：[GitHub Releases](https://github.com/wy51ai/weduboard/releases) · [AtomGit Releases](https://gitcode.com/wy51ai/weduboard/releases)
 
