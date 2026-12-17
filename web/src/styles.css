@@ -506,6 +506,7 @@ div.pending .menu-check { padding: 4px 0; }
   animation: fade-in 0.16s ease-out;
 }
 .choice-backdrop--top { z-index: 150; }
+.choice-backdrop--error { z-index: 170; }
 .choice-dialog {
   background: var(--panel); border-radius: 16px; box-shadow: var(--shadow-modal); padding: 20px 22px;
   width: min(460px, 100%); max-height: 82vh; overflow-y: auto;
@@ -516,6 +517,41 @@ div.pending .menu-check { padding: 4px 0; }
 .choice-list { margin: 6px 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
 .choice-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .choice-dialog .danger { color: var(--danger); }
+
+.model-error-dialog { width: min(520px, 100%); }
+.model-error-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.model-error-icon {
+  flex: none; width: 28px; height: 28px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(217, 45, 32, 0.12); color: var(--danger);
+  font-size: 15px; font-weight: 700; line-height: 1; margin-top: 1px;
+}
+.model-error-title-wrap { flex: 1; min-width: 0; }
+.model-error-title-wrap h3 { margin: 0; color: var(--ink); }
+.model-error-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.model-error-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 11.5px; line-height: 1.4;
+}
+.model-error-badge.is-label { background: rgba(217, 45, 32, 0.1); color: var(--danger); font-weight: 600; }
+.model-error-badge.is-code {
+  background: var(--bg-soft, #f3f4f6); color: var(--ink-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+}
+.model-error-box {
+  background: #fef6f5; border: 1px solid rgba(217, 45, 32, 0.22); border-radius: 10px;
+  padding: 12px 14px; font-size: 13px; line-height: 1.65; color: #7a1c14;
+  white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto;
+  user-select: text; -webkit-user-select: text;
+}
+.model-error-list {
+  margin-top: 10px; max-height: 160px; overflow-y: auto;
+  user-select: text; -webkit-user-select: text;
+}
+.model-error-hint {
+  margin: 10px 0 0 !important; font-size: 12.5px !important; line-height: 1.6;
+  color: var(--ink-3) !important;
+}
 
 /* ---------- 题目树 ---------- */
 .card-links path.tree-link { stroke: #7a8fc7; }

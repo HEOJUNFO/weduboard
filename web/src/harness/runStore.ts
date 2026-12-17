@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { uid } from '../lib/id';
 import { flushAutosave } from '../persistence/autosave';
 import { ui } from '../ui/uiStore';
+import { showModelError } from '../ui/ModelErrorDialog';
 import {
   runHarnessTaskStream,
   type HarnessProposal,
@@ -158,7 +159,7 @@ export const harnessRunStore = {
       } else {
         const msg = e instanceof Error ? e.message : String(e);
         patch({ running: false, error: msg, finishedAt: Date.now() });
-        notify(`编排任务失败：${msg}`, 'error');
+        showModelError({ task: '教研编排任务', error: e });
       }
     } finally {
       if (activeAbort === ac) activeAbort = null;

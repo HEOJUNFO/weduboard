@@ -16,6 +16,7 @@ import { Icon } from '../../ui/icons';
 import { SegGroup } from '../../ui/Segmented';
 import { ui, type StudioReq } from '../../ui/uiStore';
 import { ApiFailure, friendlyHint, generateFigure, generateImageFigure, generateSketchFigure, type ImageFigureAspect } from '../../ai/api';
+import { showModelError } from '../../ui/ModelErrorDialog';
 import { buildSnapshot, canvasToDataUrl, composeSnapshot, hashString } from '../../ai/snapshot';
 import { prefs } from '../../ai/genSession';
 import { setCardQuestion } from '../../cards/cardOps';
@@ -179,6 +180,9 @@ export function FigureStudio({
       if (e instanceof ApiFailure && e.code === 'ABORTED') return;
       const f = e instanceof ApiFailure ? e : new ApiFailure('ERROR', e instanceof Error ? e.message : String(e));
       setError(`${f.message}${friendlyHint(f.code) ? ' ' + friendlyHint(f.code) : ''}`);
+      if (f.code !== 'NO_SOURCE' && f.code !== 'NO_SKETCH') {
+        showModelError({ task: engine === 'image' ? 'AI 生图配图' : req.mode === 'sketch' ? '手绘转图' : 'AI 原题配图', error: f });
+      }
     } finally {
       if (abort.current === ac) {
         abort.current = null;

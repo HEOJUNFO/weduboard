@@ -395,6 +395,13 @@ export function CommandBar({ aiReady, onClose, notify }: Props) {
             </>
           )}
 
+          {!running && run.error && (
+            <div className="notice err" role="alert">
+              <strong>上次编排任务失败：</strong>
+              {run.error}
+            </div>
+          )}
+
           {steps.length > 0 && (
             <div className="run-trace">
               <strong style={{ fontSize: 12.5 }}>{running ? '正在执行教研工具与审校闭环…' : '执行轨迹'}</strong>

@@ -1,4 +1,4 @@
-import { getAccessCode } from '../ai/api';
+import { ApiFailure, getAccessCode } from '../ai/api';
 import { getJson, sendJson } from '../persistence/api';
 import type { SubjectId } from '../subjects/subjects';
 export {
@@ -177,22 +177,30 @@ export async function buildKnowledgeGraph(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const code = getAccessCode();
   if (code) headers['X-Access-Code'] = code;
-  const res = await fetch('/api/knowledge/graph/build', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(input),
-    signal,
-    cache: 'no-store',
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/knowledge/graph/build', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(input),
+      signal,
+      cache: 'no-store',
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw new ApiFailure('ABORTED', '已取消');
+    throw new ApiFailure('NETWORK', navigator.onLine ? '无法连接 AI 服务，请稍后重试。' : '当前处于离线状态，AI 构建知识图谱需要网络。');
+  }
   if (!res.ok) {
+    let code = `HTTP_${res.status}`;
     let msg = `AI 构建知识图谱失败（HTTP ${res.status}）`;
     try {
-      const j = (await res.json()) as { error?: { message?: string } };
+      const j = (await res.json()) as { error?: { code?: string; message?: string } };
+      if (j?.error?.code) code = j.error.code;
       if (j?.error?.message) msg = j.error.message;
     } catch {
       /* ignore */
     }
-    throw new Error(msg);
+    throw new ApiFailure(code, msg, res.status);
   }
   return (await res.json()) as BuildKnowledgeGraphResult;
 }

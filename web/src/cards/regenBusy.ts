@@ -1,6 +1,7 @@
 // 题卡「换一道」（单题重生成）的进行中状态：题卡、⋯ 菜单、检查器共用。
 import { useSyncExternalStore } from 'react';
 import { ApiFailure } from '../ai/api';
+import { showModelError } from '../ui/ModelErrorDialog';
 import { regenerateCard } from './regenerate';
 
 let busy: ReadonlySet<string> = new Set();
@@ -35,7 +36,11 @@ export async function runRegenerate(id: string, aiReady: { ok: boolean; reason?:
     await regenerateCard(id, new AbortController().signal);
     notify('已换一道（替换本题内容，不新增子题），题卡回到「待审核」；旧版本可在检查器「版本」中回退');
   } catch (e) {
-    notify(`换一道失败：${e instanceof ApiFailure ? e.message : String(e)}`, 'error');
+    if (e instanceof ApiFailure && (e.code === 'TUTORIAL' || e.code === 'NO_SOURCE')) {
+      notify(`换一道失败：${e.message}`, 'error');
+    } else {
+      showModelError({ task: '换一道', error: e });
+    }
   } finally {
     const n = new Set(busy);
     n.delete(id);

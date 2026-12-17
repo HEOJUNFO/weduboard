@@ -5,6 +5,7 @@ import { QuestionFigureView } from '../figures/QuestionFigureView';
 import { getDesktopBridge } from '../harness/desktopBridge';
 import type { SubjectId } from '../subjects/subjects';
 import { askChoice, askConfirm } from '../ui/ChoiceDialog';
+import { showModelError } from '../ui/ModelErrorDialog';
 import { Switch } from '../ui/controls';
 import { Icon } from '../ui/icons';
 import { MathText } from '../ui/MathText';
@@ -476,7 +477,7 @@ export function BankFolderImport({
       void refreshRecent();
     } catch (e) {
       if ((e as { code?: string })?.code !== 'ABORTED') {
-        notify(`导入中断：${e instanceof Error ? e.message : String(e)}`, 'error');
+        showModelError({ task: '题库批量导入', error: e });
       }
       const fresh = await getBankImportJob(targetJob.id).catch(() => null);
       if (fresh) {

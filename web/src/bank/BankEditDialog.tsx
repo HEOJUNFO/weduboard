@@ -12,6 +12,7 @@ import { Select, Switch } from '../ui/controls';
 import { Icon } from '../ui/icons';
 import { SegGroup } from '../ui/Segmented';
 import { ui, useUi } from '../ui/uiStore';
+import { showModelError } from '../ui/ModelErrorDialog';
 import { GradeField } from '../ai/GradeField';
 import { bulkPutBankQuestions, extractBankFromImage, putBankQuestion } from './api';
 import { BankFolderImport } from './BankFolderImport';
@@ -195,7 +196,7 @@ export function BankEditDialog({
       }
     } catch (e) {
       if ((e as { code?: string })?.code !== 'ABORTED') {
-        notify(`识别失败：${e instanceof Error ? e.message : String(e)}`, 'error');
+        showModelError({ task: '题库图片识题', error: e });
       }
     } finally {
       setExtracting(false);

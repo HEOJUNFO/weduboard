@@ -10,6 +10,7 @@ import { KP_CATALOG, MAX_KP, cleanKnowledgePoint, normalizeKnowledgePoints, type
 import { useStore } from '../board/useStore';
 import { SUBJECT_IDS, SUBJECTS, type SubjectId } from '../subjects/subjects';
 import { askConfirm } from '../ui/ChoiceDialog';
+import { showModelError } from '../ui/ModelErrorDialog';
 import { SearchField, Switch } from '../ui/controls';
 import { Icon } from '../ui/icons';
 import { SegGroup } from '../ui/Segmented';
@@ -970,8 +971,8 @@ export function KnowledgeGraphModal({ aiReady, notify }: Props) {
         notify(`AI 已为 ${res.targetCount} 个知识点补全入网：新增 ${res.edgesAdded} 条关系`);
       }
     } catch (e) {
-      if ((e as Error)?.name === 'AbortError') return;
-      notify(e instanceof Error ? e.message : String(e), 'error');
+      if ((e as Error)?.name === 'AbortError' || (e as { code?: string })?.code === 'ABORTED') return;
+      showModelError({ task: mode === 'rebuild' ? 'AI 重构知识图谱' : 'AI 构建知识图谱', error: e });
     } finally {
       aiAbortRef.current = null;
       setAiBusy(null);

@@ -4,6 +4,7 @@
 // 两种方式都经老师预览、调尺寸、勾选核对后，统一存为本机 PNG 资源挂到题卡上。
 import { useEffect, useRef, useState } from 'react';
 import { ApiFailure, friendlyHint, generateFigure, generateImageFigure, type ImageFigureAspect } from '../../ai/api';
+import { showModelError } from '../../ui/ModelErrorDialog';
 import type { FigureRef } from '../../ai/types';
 import type { QuestionCard } from '../../cards/types';
 import { uid } from '../../lib/id';
@@ -171,6 +172,7 @@ export function AiFigurePanel({ card, parentFigures = [], target, aiReady, onAtt
       if (e instanceof ApiFailure && e.code === 'ABORTED') return;
       const f = e instanceof ApiFailure ? e : new ApiFailure('ERROR', e instanceof Error ? e.message : String(e));
       setError(`${f.message}${friendlyHint(f.code) ? ' ' + friendlyHint(f.code) : ''}`);
+      showModelError({ task: engine === 'image' ? 'AI 生图配图' : 'AI 矢量配图', error: f });
     } finally {
       if (abort.current === ac) {
         abort.current = null;

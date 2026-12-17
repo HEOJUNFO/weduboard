@@ -3,7 +3,8 @@ import { store } from '../board/store';
 import { autoIngestKnowledge } from '../knowledge/knowledgeStore';
 import { uid } from '../lib/id';
 import { subjectOf } from '../subjects/subjects';
-import { ApiFailure, inferKnowledge } from './api';
+import { inferKnowledge } from './api';
+import { showModelError } from '../ui/ModelErrorDialog';
 import { boardKnowledge, knowledgeBatches, normalizeKnowledgePoints } from './knowledge';
 
 /** 改题卡的知识点（元数据：不进版本历史，不改变审核状态）。 */
@@ -75,7 +76,7 @@ export async function fillKnowledge(ids: readonly string[] | null, notify: (m: s
     }
     notify(done ? `已为 ${done} 道题补全知识点（AI 推断，可在检查器里修改）` : '没有推断出知识点，请稍后再试');
   } catch (e) {
-    notify(`补全知识点失败：${e instanceof ApiFailure ? e.message : String(e)}`, 'error');
+    showModelError({ task: '补全知识点', error: e });
   } finally {
     running = null;
   }

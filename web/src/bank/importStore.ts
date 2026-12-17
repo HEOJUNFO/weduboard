@@ -3,6 +3,7 @@
 // - 统一维护 SSE 订阅，避免抽屉关闭后丢失实时状态或重复建连。
 import { useSyncExternalStore } from 'react';
 import { ui } from '../ui/uiStore';
+import { showModelError } from '../ui/ModelErrorDialog';
 import {
   getBankImportJob,
   listBankImportJobs,
@@ -69,7 +70,7 @@ function pickProcessingItem(items: BankImportItem[]): BankImportItem | null {
   return items.find((it) => it.status === 'processing') ?? null;
 }
 
-function handleJobFinished(job: BankImportJob) {
+function handleJobFinished(job: BankImportJob, alertOnFailure = true) {
   stopSse();
   const finishKey = `${job.id}:${job.status}:${job.updatedAt}`;
   if (lastFinishedKey === finishKey) return;
@@ -84,11 +85,31 @@ function handleJobFinished(job: BankImportJob) {
     unreadDone: shouldMarkUnread,
     completedVersion: state.completedVersion + 1,
   });
-  if (isFinal && !state.dialogOpen && notifyFn) {
-    if (job.status === 'completed' && job.stats.failedFiles === 0) {
+  if (isFinal) {
+    if (alertOnFailure && (job.status === 'failed' || job.stats.failedFiles > 0)) {
+      void getBankImportJob(job.id)
+        .then((res) => {
+          const failedItems = res.items.filter((it) => it.status === 'failed');
+          const details = failedItems.map((it) => `${it.relPath}：${it.errorMessage || it.errorCode || '处理失败'}`);
+          const firstCode = failedItems.find((it) => it.errorCode)?.errorCode ?? '';
+          const summary =
+            job.lastError ||
+            failedItems[0]?.errorMessage ||
+            `「${job.folderName}」入库 ${job.stats.importedQuestions} 题，${job.stats.failedFiles} 个文件处理失败`;
+          showModelError({
+            task: '题库批量导入',
+            error: firstCode ? { code: firstCode, message: summary } : summary,
+            details,
+          });
+        })
+        .catch(() => {
+          showModelError({
+            task: '题库批量导入',
+            error: job.lastError || `「${job.folderName}」入库 ${job.stats.importedQuestions} 题，${job.stats.failedFiles} 个文件处理失败`,
+          });
+        });
+    } else if (!state.dialogOpen && notifyFn && job.status === 'completed') {
       notifyFn(`题库导入完成：「${job.folderName}」共入库 ${job.stats.importedQuestions} 题`);
-    } else if (job.stats.failedFiles > 0) {
-      notifyFn(`题库导入结束：「${job.folderName}」入库 ${job.stats.importedQuestions} 题，${job.stats.failedFiles} 个文件失败`, 'error');
     }
   }
 }
@@ -252,8 +273,9 @@ export const bankImportStore = {
       return;
     }
     if (job.status === 'completed' || job.status === 'failed') {
+      const wasRunning = state.job?.id === job.id && state.job.status === 'running';
       if (state.job?.id === job.id || !state.job) {
-        handleJobFinished(job);
+        handleJobFinished(job, wasRunning);
       }
     }
   },

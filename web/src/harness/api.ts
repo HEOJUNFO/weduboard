@@ -281,12 +281,19 @@ export async function runHarnessTaskStream(
   },
   signal: AbortSignal,
 ): Promise<HarnessProposal> {
-  const res = await fetch('/api/harness/orchestrate', {
-    method: 'POST',
-    headers: headers(true),
-    body: JSON.stringify(input),
-    signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/harness/orchestrate', {
+      method: 'POST',
+      headers: headers(true),
+      body: JSON.stringify(input),
+      signal,
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw new ApiFailure('ABORTED', '已取消');
+    if (!navigator.onLine) throw new ApiFailure('OFFLINE', '当前处于离线状态，教研编排需要网络。');
+    throw new ApiFailure('NETWORK', '无法连接 AI 服务（后端未启动或网络中断）。');
+  }
   if (!res.ok || !res.body) {
     let msg = `请求失败（HTTP ${res.status}）`;
     let code = `HTTP_${res.status}`;
@@ -331,18 +338,24 @@ export async function runHarnessTaskStream(
     }
   };
 
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let idx: number;
-    while ((idx = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, idx).replace(/\r$/, '');
-      buf = buf.slice(idx + 1);
-      if (line === '') dispatch();
-      else if (line.startsWith('event:')) ev = line.slice(6).trim();
-      else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx: number;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).replace(/\r$/, '');
+        buf = buf.slice(idx + 1);
+        if (line === '') dispatch();
+        else if (line.startsWith('event:')) ev = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+      }
     }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw new ApiFailure('ABORTED', '已取消');
+    if (e instanceof ApiFailure) throw e;
+    throw new ApiFailure('NETWORK', '与 AI 服务的连接中断，请检查网络或后端状态后重试。');
   }
   if (dataLines.length) dispatch();
   if (streamErr) throw streamErr;

@@ -456,11 +456,21 @@ async function requestImage(ep: ResolvedEndpoint, prompt: string, summary: strin
 
   // 2. 多模态对话型生图模型（如 Gemini image preview / OpenRouter image）优先走 /chat/completions
   if (CHAT_IMAGE_MODEL_RE.test(ep.model)) {
-    const viaChat = await callChatImageEndpoint(ep, prompt, signal, body.referenceImage).catch(() => null);
+    let chatErr = '';
+    const viaChat = await callChatImageEndpoint(ep, prompt, signal, body.referenceImage).catch((e) => {
+      chatErr = e instanceof Error ? e.message : String(e);
+      return null;
+    });
     if (viaChat) {
       return { imageDataUrl: viaChat, prompt, model: `${ep.providerName} · ${ep.model}`, summary };
     }
-    if (body.referenceImage) throw new ApiError('MODEL_UPSTREAM_ERROR', '生图模型未返回图片，请确认该接口支持参考图。', 502);
+    if (body.referenceImage) {
+      throw new ApiError(
+        'MODEL_UPSTREAM_ERROR',
+        chatErr ? `生图模型调用失败：${chatErr}` : '生图模型未返回图片，请确认该接口支持参考图。',
+        502,
+      );
+    }
   }
 
   // 3. 标准 OpenAI 兼容 /images/generations（含火山方舟豆包 Seedream / 硅基流动 / OpenAI / 智谱等）

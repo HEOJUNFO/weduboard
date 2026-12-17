@@ -31,6 +31,7 @@ import { figureState, landQuestion } from '../figures/model';
 import { materializeAutoFigure } from '../figures/ai/autoAttach';
 import { TUTORIAL_PARAMS } from '../tutorial/script';
 import { ApiFailure, cancelJob, generateStream, recognize, setAccessCode, type GenerateInput } from './api';
+import { showModelError } from '../ui/ModelErrorDialog';
 import { draftFromRecognition, type ConfirmDraft } from './ConfirmStep';
 import { DEFAULT_PARAMS } from './ParamsStep';
 import { DEMO_QUESTIONS } from './demo';
@@ -312,12 +313,22 @@ async function ensureSent() {
   return sent;
 }
 
+function taskNameForFail(at: Stage): string {
+  if (at === 'recognizing') return '板书识别';
+  const o = state?.origin;
+  if (o?.kind === 'branch') return '继续出题';
+  if (o?.kind === 'compose') return o.req.kind === 'synthesis' ? '综合出题' : '按知识点出题';
+  if (o?.kind === 'bank') return '从题库出题';
+  return 'AI 出题';
+}
+
 function fail(e: unknown, at: Stage) {
-  const f = e instanceof ApiFailure ? e : new ApiFailure('ERROR', String(e));
+  const f = e instanceof ApiFailure ? e : new ApiFailure('ERROR', e instanceof Error ? e.message : String(e));
   if (f.code === 'ABORTED') return;
   if (f.code === 'ACCESS_CODE_INVALID') setAccessCode('');
   if (f.code === 'MODEL_NOT_CONFIGURED' || f.code === 'NETWORK' || f.code.startsWith('ACCESS_CODE')) refreshHealth();
   set({ error: { code: f.code, message: f.message }, failedAt: at });
+  showModelError({ task: taskNameForFail(at), error: f });
 }
 
 /** 识别结果里有需要老师确认的内容吗。 */
@@ -718,8 +729,6 @@ export async function generateNow(count?: number) {
     } else {
       fail(e, 'generating');
       set({ stage: has ? 'reviewing' : 'failed' });
-      // 按知识点 / 综合题 / 题库出题没有板书浮条可以显示错误：一题都没出来就提示并结束会话（不挡住下一次出题）
-      if (!has && (s.origin.kind === 'compose' || s.origin.kind === 'bank')) notify(`出题失败：${state?.error?.message ?? String(e)}`, 'error');
     }
   } finally {
     jobId = null;
@@ -971,8 +980,9 @@ export async function regenerateDraft(key: string) {
     }
     setDrafts((ds) => replaceDraft(ds, key, next));
   } catch (e) {
-    const f = e instanceof ApiFailure ? e : new ApiFailure('ERROR', String(e));
+    const f = e instanceof ApiFailure ? e : new ApiFailure('ERROR', e instanceof Error ? e.message : String(e));
     setDrafts((ds) => replaceDraft(ds, key, null, f.code === 'ABORTED' ? '已取消' : f.message));
+    if (f.code !== 'ABORTED') showModelError({ task: '换一道', error: f });
   }
 }
 

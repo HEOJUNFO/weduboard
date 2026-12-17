@@ -55,6 +55,7 @@ import { exportPng } from './export/png';
 import { hiddenCardIds } from './cards/collapse';
 import { exportPdf, prepareCardFigures, type PdfKind } from './export/pdf';
 import { askChoice, askConfirm, ChoiceHost } from './ui/ChoiceDialog';
+import { ModelErrorHost } from './ui/ModelErrorDialog';
 import { FIGURE_ISSUE_TEXT } from './figures/model';
 import type { MenuAction } from './ui/Menu';
 import { flushPaper, initPapers, usePaperState } from './exam/paperStore';
@@ -991,6 +992,7 @@ export function App() {
       </div>
       <RevealOverlay env={env} />
       <ChoiceHost />
+      <ModelErrorHost notify={notify} />
       <ContextMenuHost />
       <Toasts toasts={toasts} />
     </div>

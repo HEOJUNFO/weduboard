@@ -184,15 +184,26 @@ function toApiError(f: CallFailure, tries: number): ApiError {
       return new ApiError('MODEL_UPSTREAM_ERROR', f.message, 502);
     default: {
       const st = f.status;
-      if (st === 401 || st === 403) return new ApiError('MODEL_UPSTREAM_ERROR', '模型服务拒绝了服务端凭据（401/403），请检查 WEDUBOARD_AI_API_KEY。', 502);
+      const detail = modelErrorMessage(f.upstreamMessage || f.message);
+      if (st === 401 || st === 403)
+        return new ApiError(
+          'MODEL_UPSTREAM_ERROR',
+          `模型服务拒绝了凭据（HTTP ${st}）${detail ? `：${detail}` : ''}。请检查「设置 → 模型与路由」中的 API Key、余额或模型权限。`,
+          502,
+        );
       if (st === 499 || CANCEL_RE.test(f.upstreamMessage))
         return new ApiError(
           'MODEL_UPSTREAM_CANCELED',
           `模型网关取消了请求（${st ? `HTTP ${st}` : '流中断'}${f.upstreamMessage ? `：${f.upstreamMessage}` : ''}）${again}。这不是你取消的：通常是模型太慢、触发了网关的空闲或总时长限制。建议保持流式输出（WEDUBOARD_AI_STREAM=true）、在网关侧调大超时，或换用更快的模型。`,
           502,
         );
-      if (st === 429) return new ApiError('MODEL_UPSTREAM_ERROR', `模型服务限流或繁忙（HTTP 429）${again}，请稍后重试。`, 503);
-      return new ApiError('MODEL_UPSTREAM_ERROR', `模型服务返回错误（${st ? `HTTP ${st}` : '流式错误'}）${again}：${modelErrorMessage(f.upstreamMessage || f.message)}`, 502);
+      if (st === 429)
+        return new ApiError(
+          'MODEL_UPSTREAM_ERROR',
+          `模型服务限流或额度不足（HTTP 429）${again}${detail ? `：${detail}` : ''}，请稍后重试或检查账户额度。`,
+          503,
+        );
+      return new ApiError('MODEL_UPSTREAM_ERROR', `模型服务返回错误（${st ? `HTTP ${st}` : '流式错误'}）${again}：${detail}`, 502);
     }
   }
 }
