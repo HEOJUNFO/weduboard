@@ -1,0 +1,193 @@
+name: Release Desktop (Electrobun + R2 + GitHub)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.0)"
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_BASE_URL: https://dl.weduboard.com/releases
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: macos-arm64
+            label: macOS (Apple Silicon)
+            runner: macos-latest
+            installer_glob: "*.dmg"
+            canonical_installer: WeduBoard-macos-arm64.dmg
+          - id: macos-x64
+            label: macOS (Intel)
+            runner: macos-15-intel
+            installer_glob: "*.dmg"
+            canonical_installer: WeduBoard-macos-x64.dmg
+          - id: win-x64
+            label: Windows (x64)
+            runner: windows-latest
+            installer_glob: "*Setup*.exe"
+            canonical_installer: WeduBoard-win-x64-Setup.exe
+          - id: linux-x64
+            label: Linux (x64 AppImage)
+            runner: ubuntu-latest
+            installer_glob: "*.AppImage"
+            canonical_installer: WeduBoard-linux-x64.AppImage
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies and build web
+        run: |
+          npm ci
+          npm run build -w web
+
+      - name: Build Electrobun stable artifacts
+        shell: bash
+        env:
+          WEDUBOARD_RELEASE_BASE_URL: ${{ env.RELEASE_BASE_URL }}
+        run: |
+          cd desktop-bun
+          npx --yes electrobun@2.0.8 build --env=stable
+          ls -la artifacts/
+
+      - name: Normalize canonical installer filename
+        shell: bash
+        run: |
+          mkdir -p dist-upload/updater dist-upload/installers
+          cp -r desktop-bun/artifacts/* dist-upload/updater/
+          FOUND=$(find desktop-bun/artifacts -maxdepth 2 -type f -name "${{ matrix.installer_glob }}" | head -n 1 || true)
+          if [ -n "$FOUND" ]; then
+            cp "$FOUND" "dist-upload/installers/${{ matrix.canonical_installer }}"
+            cp "$FOUND" "dist-upload/updater/${{ matrix.canonical_installer }}"
+            echo "Canonical installer: dist-upload/installers/${{ matrix.canonical_installer }}"
+          else
+            echo "::warning::No installer matching ${{ matrix.installer_glob }} found in desktop-bun/artifacts/"
+          fi
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.id }}
+          path: dist-upload/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: collected
+          pattern: release-*
+
+      - name: Assemble release bundle, latest.json & SHA256SUMS.txt
+        shell: bash
+        run: |
+          mkdir -p out/r2 out/github
+          for d in collected/release-*; do
+            [ -d "$d/updater" ] && cp -rn "$d/updater/"* out/r2/ || true
+            [ -d "$d/installers" ] && cp -f "$d/installers/"* out/github/ || true
+          done
+
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          VERSION="${TAG#v}"
+
+          (cd out/github && sha256sum * > SHA256SUMS.txt || true)
+          cp -f out/github/SHA256SUMS.txt out/r2/SHA256SUMS.txt || true
+
+          node -e '
+            const fs = require("node:fs");
+            const crypto = require("node:crypto");
+            const base = process.env.RELEASE_BASE_URL.replace(/\/+$/, "");
+            const version = process.argv[1];
+            const defs = [
+              { id: "mac-arm64", name: "macOS (Apple Silicon)", file: "WeduBoard-macos-arm64.dmg" },
+              { id: "mac-x64", name: "macOS (Intel)", file: "WeduBoard-macos-x64.dmg" },
+              { id: "win-x64", name: "Windows (x64)", file: "WeduBoard-win-x64-Setup.exe" },
+              { id: "linux-x64", name: "Linux (AppImage)", file: "WeduBoard-linux-x64.AppImage" }
+            ];
+            const platforms = defs.map((d) => {
+              const fp = `out/github/${d.file}`;
+              if (!fs.existsSync(fp)) return { ...d, available: false, url: null, size: 0, sha256: null };
+              const buf = fs.readFileSync(fp);
+              return {
+                ...d,
+                available: true,
+                url: `${base}/${d.file}`,
+                size: buf.length,
+                sha256: crypto.createHash("sha256").update(buf).digest("hex"),
+              };
+            });
+            const manifest = {
+              version,
+              releasedAt: new Date().toISOString(),
+              baseUrl: base,
+              platforms,
+            };
+            fs.writeFileSync("out/r2/latest.json", JSON.stringify(manifest, null, 2) + "\n");
+          ' "$VERSION"
+
+          ls -la out/r2 out/github
+
+      - name: Upload updater & installers to Cloudflare R2
+        if: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_ENDPOINT != '' && secrets.R2_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          # 1. 先上传二进制包与补丁（长缓存）
+          aws s3 cp out/r2/ "s3://${R2_BUCKET}/releases/" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --recursive \
+            --exclude "*-update.json" \
+            --exclude "latest.json" \
+            --exclude "SHA256SUMS.txt" \
+            --cache-control "public, max-age=31536000"
+
+          # 2. 最后上传更新清单（不缓存，确保客户端立刻发现新版本）
+          aws s3 cp out/r2/ "s3://${R2_BUCKET}/releases/" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --recursive \
+            --exclude "*" \
+            --include "*-update.json" \
+            --include "latest.json" \
+            --include "SHA256SUMS.txt" \
+            --cache-control "no-cache, max-age=0, must-revalidate"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/github/*
+          generate_release_notes: true

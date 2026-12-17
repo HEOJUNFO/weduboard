@@ -1,0 +1,171 @@
+// https://models.dev/api.json · 由 scripts/update-token-prices.mts 生成，单位为美元 / 百万 Token [输入, 输出]。
+export const priceDate = '2026-12-15';
+export const tokenPrices: Record<string, Record<string, [number, number]>> = {
+  'openai-compat': {
+    "gpt-4o": [2.5, 10],
+    "gpt-4.1": [2, 8],
+    "gpt-4.1-mini": [0.4, 1.6],
+  },
+  'dashscope': {
+    "qwen-plus": [0.115, 0.287],
+  },
+  'deepseek': {
+    "deepseek-flash": [0.15, 0.6],
+    "deepseek-v4-flash": [0.15, 0.6],
+    "deepseek-v4-flash-vision-exp": [0.15, 0.6],
+    "deepseek-v4-pro": [0.66, 1.98],
+  },
+  'siliconflow': {
+    "deepseek-ai/DeepSeek-R1": [0.59778991, 2.39115964],
+    "deepseek-ai/DeepSeek-V3": [0.29889496, 1.19557982],
+  },
+  'opencode-go': {
+    "beam-contributor": [0, 0],
+    "beam-free": [0, 0],
+    "cat-jam-free": [0, 0],
+    "claude-haiku-5-5": [0.1, 0.5],
+    "crouton-alpha-free": [0, 0],
+    "deepseek-v4-pro": [0.66, 1.98],
+    "deepseek-v4.1-flash": [0.15, 0.6],
+    "gemini-4-argon": [4, 20],
+    "gemini-4-argon-contributor": [4, 20],
+    "glm-5.2": [1.4, 4.4],
+    "glm-5.3": [1.4, 4.4],
+    "glm-5.3-flash": [0.15, 0.5],
+    "glm-5.4": [1.4, 4.4],
+    "gpt-5.6-luna": [0.2, 1.2],
+    "gpt-6-luna": [0.1, 0.5],
+    "grok-4.7": [2, 6],
+    "hungerg-free": [0, 0],
+    "hy3": [0.14, 0.58],
+    "hy4": [0.834, 2.501],
+    "hy4-flash": [0.07, 0.281],
+    "hy4-preview": [0.834, 2.501],
+    "iceman-contributor-free": [0, 0],
+    "kimi-k3": [3, 15],
+    "kimi-k3.1-pro": [2, 10],
+    "longcat-2.0": [0.3, 1.2],
+    "longcat-2.5": [0.3, 1.2],
+    "longcat-2.5-free": [0, 0],
+    "longcat-2.5-preview-free": [0, 0],
+    "mimo-v2.5": [0.14, 0.28],
+    "mimo-v2.5-pro": [0.435, 0.87],
+    "mimo-v2.6-flash": [0.14, 0.28],
+    "mimo-v2.6-pro": [0.435, 0.87],
+    "minimax-m2.7": [0.3, 1.2],
+    "minimax-m3": [0.3, 1.2],
+    "minimax-m3.1-flash": [0.15, 0.6],
+    "minimax-m3.1-flash-free": [0, 0],
+    "minimax-m4": [0.8, 3.1],
+    "muse-ember-1.1-free": [0, 0],
+    "muse-spark-1.2-contributor": [0.1, 0.2],
+    "muse-spark-1.3-contributor": [0.1, 0.2],
+    "qwen3.7-plus": [0.4, 1.6],
+    "qwen3.8-flash": [0.15, 0.47],
+    "qwen3.8-max": [2, 6],
+    "qwen4-max": [1.5, 4.5],
+    "space-bunny": [0.15, 0.6],
+    "step-5": [1, 2.7],
+    "step-5-preview": [1, 2.7],
+    "step-5-preview-free": [0, 0],
+    "subq-savant-1.4-free": [0, 0],
+  },
+  'volcengine': {
+    "doubao-seed-2-1-lite-260915": [0.11977, 0.40423],
+    "doubao-seed-2-1-pro-260628": [0.8906, 4.45301],
+  },
+  'moonshotai-cn': {
+    "kimi-k3": [2.9879, 14.9395],
+    "kimi-k2.6": [0.9711, 4.0337],
+  },
+  'moonshotai': {
+    "kimi-k3": [3, 15],
+    "kimi-k2.6": [0.95, 4],
+  },
+  'zhipuai': {
+    "glm-5.2": [1.19516, 4.18306],
+    "glm-5v-turbo": [0.74698, 3.28669],
+    "glm-4.7-flash": [0, 0],
+  },
+  'zai': {
+    "glm-5.2": [1.4, 4.4],
+    "glm-5v-turbo": [1.2, 4],
+    "glm-4.7-flash": [0, 0],
+  },
+  'minimax-cn': {
+    "MiniMax-M3": [0.3137, 1.2549],
+    "MiniMax-M4": [0.7491, 2.9963],
+  },
+  'minimax': {
+    "MiniMax-M3": [0.3, 1.2],
+    "MiniMax-M4": [0.8, 3.1],
+  },
+  'xiaomi': {
+    "mimo-v2.6-flash": [0.14, 0.28],
+    "mimo-v2.6-pro": [0.435, 0.87],
+  },
+  'stepfun': {
+    "step-3.7-flash": [0.20175, 1.21052],
+    "step-5": [1.05043, 3.00124],
+  },
+  'modelscope': {
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": [0, 0],
+    "ZhipuAI/GLM-4.6": [0, 0],
+  },
+  'dashscope-intl': {
+    "qwen-plus": [0.4, 1.2],
+    "qwen3.6-plus": [0.5, 3],
+  },
+  'google': {
+    "gemini-flash-latest": [0.75, 3.75],
+    "gemini-pro-latest": [2, 12],
+  },
+  'anthropic': {
+    "claude-sonnet-4-6": [3, 15],
+    "claude-haiku-4-5-20251001": [1, 5],
+  },
+  'amazon-bedrock': {
+    "openai.gpt-oss-120b-1:0": [0.15, 0.6],
+    "openai.gpt-oss-20b-1:0": [0.07, 0.3],
+  },
+  'baseten': {
+    "openai/gpt-oss-120b": [0.1, 0.5],
+    "zai-org/GLM-5.2": [1.4, 4.4],
+  },
+  'cerebras': {
+    "gpt-oss-120b": [0.35, 0.75],
+    "qwen-3.8-27b": [0.99, 1.49],
+  },
+  'fireworks': {
+    "accounts/fireworks/models/minimax-m3": [0.3, 1.2],
+    "accounts/fireworks/models/deepseek-v4p1-flash": [0.3, 1.2],
+  },
+  'groq': {
+    "llama-3.3-70b-versatile": [0.59, 0.79],
+    "llama-3.1-8b-instant": [0.05, 0.08],
+  },
+  'huggingface': {
+    "openai/gpt-oss-120b": [0.03, 0.15],
+    "zai-org/GLM-5.2": [0.5625, 1.8],
+  },
+  'mistral': {
+    "mistral-small-latest": [0.15, 0.6],
+    "mistral-large-latest": [0.7, 2.1],
+  },
+  'nvidia': {
+    "nvidia/nemotron-3-ultra-550b-a55b": [0, 0],
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": [0, 0],
+  },
+  'together': {
+    "zai-org/GLM-5.2": [1.4, 4.4],
+    "Qwen/Qwen3.6-Plus": [0.5, 3],
+  },
+  'vercel-ai-gateway': {
+    "openai/gpt-oss-120b": [0.1, 0.5],
+    "alibaba/qwen3.6-plus": [0.5, 3],
+  },
+  'xai': {
+    "grok-4.7": [2, 6],
+    "grok-4.3": [1.25, 2.5],
+  },
+};

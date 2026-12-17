@@ -1,0 +1,44 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+build/
+.desktop-bun.hutch-template.lock
+desktop-bun/.hutch/
+desktop-bun/.cottontail-tmp/
+desktop-bun/build/
+desktop-bun/artifacts/
+*.tsbuildinfo
+.vite/
+
+# 环境变量与密钥（只提交 .env.example）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+weduboard.secret
+weduboard.master.enc
+
+# 用户数据：服务器 SQLite 数据库（默认 data/weduboard.sqlite 及 -wal / -shm）与导出的备份文件，均不入库
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.weduboard.json
+board-backups/
+exports/
+
+# 日志
+logs/
+*.log
+npm-debug.log*
+
+# 编辑器与系统垃圾
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

@@ -1,0 +1,35 @@
+name: Mirror to AtomGit (GitCode)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mirror main branch and tags to AtomGit
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          ATOMGIT_USERNAME: ${{ secrets.ATOMGIT_USERNAME }}
+        run: |
+          if [ -z "$ATOMGIT_TOKEN" ]; then
+            echo "ATOMGIT_TOKEN secret is not set; skipping mirror."
+            exit 0
+          fi
+          USER_NAME="${ATOMGIT_USERNAME:-wy51ai}"
+          git remote add atomgit "https://${USER_NAME}:${ATOMGIT_TOKEN}@gitcode.com/wy51ai/weduboard.git"
+          git push atomgit HEAD:refs/heads/main --force
+          git push atomgit --tags --force

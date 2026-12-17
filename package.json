@@ -1,0 +1,41 @@
+{
+  "name": "weduboard",
+  "private": true,
+  "version": "0.2.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "写写画画就能出题的教师白板与教研工作台",
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "npm run dev -w web",
+    "dev:server": "npm run dev -w server",
+    "dev:bun": "node scripts/dev-bun.mjs",
+    "build:bun": "npm run build -w web && cd desktop-bun && npx --yes electrobun@2.0.8 build --env=dev",
+    "dist:bun": "npm run build -w web && cd desktop-bun && npx --yes electrobun@2.0.8 build --env=stable",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "npm run start -w server",
+    "smoke": "node scripts/smoke.mjs",
+    "check:startup": "tsx scripts/check-startup.mts",
+    "check:images": "tsx scripts/check-images.mts",
+    "check:questions": "tsx scripts/check-questions.mts",
+    "check:figures": "tsx scripts/check-figures.mts",
+    "check:collapse-paper": "tsx scripts/check-collapse-paper.mts",
+    "check:ux": "tsx scripts/check-ux.mts",
+    "check:filenames": "tsx scripts/check-filenames.mts",
+    "check:sqlite": "tsx scripts/check-sqlite.mts",
+    "check:bank": "tsx scripts/check-bank.mts",
+    "check:bank-folder": "tsx scripts/check-bank-folder-import.mts",
+    "check:subjects": "tsx scripts/check-subjects.mts",
+    "check:llm": "tsx scripts/check-llm.mts",
+    "check:tabs": "tsx scripts/check-tabs.mts",
+    "check:harness": "tsx scripts/check-harness.mts",
+    "check:kg": "tsx scripts/check-knowledge-graph.mts"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

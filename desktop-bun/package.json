@@ -1,0 +1,10 @@
+{
+	"name": "weduboard-desktop-bun",
+	"private": true,
+	"version": "0.2.0",
+	"license": "SEE LICENSE IN ../LICENSE",
+	"description": "WeduBoard Electrobun 2.0 轻量桌面教研工作台",
+	"devDependencies": {
+		"@types/bun": "latest"
+	}
+}
