@@ -47,6 +47,19 @@ function resolvePaths() {
 
 type DesktopEventListener = (event: string, payload: unknown) => void;
 const desktopListeners = new Set<DesktopEventListener>();
+const desktopStreamClosers = new Set<() => void>();
+
+function closeAllDesktopStreams() {
+	for (const close of [...desktopStreamClosers]) {
+		try {
+			close();
+		} catch {
+			/* ignore */
+		}
+	}
+	desktopStreamClosers.clear();
+	desktopListeners.clear();
+}
 
 function broadcastDesktopEvent(event: string, payload: unknown) {
 	for (const fn of desktopListeners) {
@@ -68,8 +81,21 @@ let shutdownFn: (() => Promise<void>) | null = null;
 async function performConfirmedExit() {
 	allowExit = true;
 	exitConfirmPending = false;
+	closeAllDesktopStreams();
 	if (shutdownFn) {
-		await shutdownFn().catch(() => undefined);
+		await Promise.race([
+			shutdownFn().catch(() => undefined),
+			new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+		]);
+	}
+	if (mainWindow) {
+		const win = mainWindow;
+		mainWindow = null;
+		try {
+			win.close();
+		} catch {
+			/* ignore */
+		}
 	}
 	Utils.quit(0);
 }
@@ -530,6 +556,10 @@ function registerDesktopRoutes(app: FastifyInstance, repo: Repo) {
 		return { ok: true, exiting: true };
 	});
 
+	app.addHook("preClose", async () => {
+		closeAllDesktopStreams();
+	});
+
 	app.get("/api/desktop/events", async (_req, reply) => {
 		reply.hijack();
 		const res = reply.raw;
@@ -557,13 +587,27 @@ function registerDesktopRoutes(app: FastifyInstance, repo: Repo) {
 			}
 		}, 20_000);
 
-		res.on("close", () => {
+		let closed = false;
+		const cleanup = () => {
+			if (closed) return;
+			closed = true;
 			clearInterval(ping);
 			desktopListeners.delete(send);
+			desktopStreamClosers.delete(closeStream);
 			if (desktopListeners.size === 0 && !allowExit) {
 				exitConfirmPending = false;
 			}
-		});
+		};
+		const closeStream = () => {
+			cleanup();
+			try {
+				res.end();
+			} catch {
+				/* ignore */
+			}
+		};
+		desktopStreamClosers.add(closeStream);
+		res.on("close", cleanup);
 	});
 }
 

@@ -55,7 +55,10 @@ export async function startServer(opts: StartServerOptions = {}) {
     if (closed) return;
     closed = true;
     try {
-      await app.close();
+      const closePromise = app.close();
+      app.server.closeIdleConnections?.();
+      app.server.closeAllConnections?.();
+      await closePromise;
     } finally {
       closeDb();
     }
